@@ -14,17 +14,11 @@ import os
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import List, Optional
 
 app = FastAPI(title="FlutterAI Backend", version="2.0.0")
-
-# ─── Static Files (HTML Web UI) ───────────────────────────────────────────────
-_static_dir = os.path.join(os.path.dirname(__file__), "static")
-if os.path.isdir(_static_dir):
-    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
 # ─── CORS ─────────────────────────────────────────────────────────────────────
 app.add_middleware(
@@ -61,13 +55,9 @@ class ChatRequest(BaseModel):
     system_prompt: str
     messages: List[Message]
 
-# ─── Root → Serve Web UI ──────────────────────────────────────────────────────
+# ─── Health Check ──────────────────────────────────────────────────────────────
 @app.get("/")
 async def root():
-    html_file = os.path.join(_static_dir, "index.html")
-    if os.path.isfile(html_file):
-        return FileResponse(html_file, media_type="text/html")
-    # Fallback JSON if no HTML
     providers_configured = []
     if os.environ.get("GROQ_API_KEY"):        providers_configured.append("groq")
     if os.environ.get("GEMINI_API_KEY"):       providers_configured.append("gemini")
@@ -79,11 +69,7 @@ async def root():
 
 @app.get("/health")
 async def health():
-    providers_configured = []
-    if os.environ.get("GROQ_API_KEY"):        providers_configured.append("groq")
-    if os.environ.get("GEMINI_API_KEY"):       providers_configured.append("gemini")
-    if os.environ.get("OPENROUTER_API_KEY"):   providers_configured.append("openRouter")
-    return {"status": "ok", "providers_ready": providers_configured}
+    return {"status": "ok"}
 
 # ─── MAIN STREAM ENDPOINT ─────────────────────────────────────────────────────
 @app.post("/api/chat/stream")
